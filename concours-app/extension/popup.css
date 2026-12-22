@@ -1,0 +1,22 @@
+body { width: 360px; padding: 12px 14px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+h1 { font-size: 16px; margin: 0; }
+h2 { font-size: 14px; margin: 0 0 6px; overflow-wrap: anywhere; }
+.small { font-size: 12px; margin: 6px 0; overflow-wrap: anywhere; }
+.pill { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); }
+.pill.ok { color: var(--ok); border-color: var(--ok); }
+.pill.err { color: var(--err); border-color: var(--err); }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+dl { margin: 0; }
+dl > div { display: flex; gap: 8px; padding: 1px 0; }
+dt { color: var(--muted); flex: 0 0 150px; }
+dd { margin: 0; overflow-wrap: anywhere; }
+.answer { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-top: 4px; }
+.answer span { font-weight: 600; overflow-wrap: anywhere; }
+.actions { display: grid; gap: 8px; margin-top: 10px; }
+.actions button { width: 100%; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#btn-perm, #btn-options { width: 100%; margin-bottom: 4px; }
+#summary ul { margin: 4px 0 0; padding-left: 18px; }
+#summary p { margin: 4px 0; }
+footer { display: flex; justify-content: space-between; margin-top: 12px; font-size: 12px; }

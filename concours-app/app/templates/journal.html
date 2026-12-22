@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% set page = "journal" %}
+{% block title %}Journal – Concours Tracker{% endblock %}
+{% block head %}{% if running %}<meta http-equiv="refresh" content="8">{% endif %}{% endblock %}
+{% block content %}
+<h1>Journal</h1>
+{% if started %}<div class="flash ok">Tâche « {{ job_labels.get(started, started) }} » lancée.</div>{% endif %}
+
+<h2>Tâches</h2>
+<div class="list">
+  {% for name, label in job_labels.items() %}
+  <div class="contest">
+    <h3>{{ label }}</h3>
+    <div class="meta">
+      {% if modules[name].available %}<span class="chip s-won">Disponible</span>{% else %}<span class="chip warn">Ignorée</span> <span>{{ modules[name].reason }}</span>{% endif %}
+      {% if next_runs[name] %}<span>Prochaine exécution : {{ next_runs[name] | fr_datetime }}</span>{% endif %}
+    </div>
+    <form method="post" action="/ui/jobs/{{ name }}"><button type="submit">Lancer maintenant</button></form>
+  </div>
+  {% endfor %}
+</div>
+
+<h2>Dernières exécutions</h2>
+<div class="scroll"><table>
+  <thead><tr><th>Tâche</th><th>Début</th><th>Fin</th><th>Résultat</th><th>Détails</th></tr></thead>
+  <tbody>
+  {% for r in runs %}
+    <tr>
+      <td>{{ job_labels.get(r.job, r.job) }}</td>
+      <td>{{ r.started_at | fr_datetime }}</td>
+      <td>{{ r.finished_at | fr_datetime }}</td>
+      <td>{% if r.state == 'running' %}<span class="chip warn">En cours</span>
+          {% elif r.state == 'ok' %}<span class="chip s-won">OK</span>
+          {% elif r.state == 'skipped' %}<span class="chip">Ignorée</span>
+          {% else %}<span class="chip bad">Erreur</span>{% endif %}</td>
+      <td>
+        {% if r.stats.reason %}{{ r.stats.reason }}{% elif r.stats.error %}{{ r.stats.error }}{% else %}
+          {% for k, v in r.stats.items() if k != 'status' and k != 'errors' %}{{ k }} : {{ v }}{{ ' · ' if not loop.last }}{% endfor %}
+          {% if r.stats.errors %} · {{ r.stats.errors | length }} erreur(s){% endif %}
+        {% endif %}
+      </td>
+    </tr>
+  {% else %}<tr><td colspan="5" class="empty">Aucune exécution pour l'instant.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+
+<h2>Mails suspects</h2>
+<p class="hint">Ne cliquez sur aucun lien de ces messages. Aucun mail n'est supprimé ni envoyé par l'application.</p>
+<div class="scroll"><table>
+  <thead><tr><th>Reçu</th><th>Expéditeur</th><th>Objet</th><th>Concours</th><th>Motifs</th></tr></thead>
+  <tbody>
+  {% for m in suspicious %}
+    <tr>
+      <td>{{ m.received_at | fr_datetime }}</td><td>{{ m.sender }}</td><td>{{ m.subject }}</td>
+      <td>{{ m.contest_title or '' }}</td>
+      <td>{{ m.reasons | join(', ') }}</td>
+    </tr>
+  {% else %}<tr><td colspan="5" class="empty">Aucun mail suspect signalé.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

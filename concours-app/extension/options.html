@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Options · Concours Tracker</title>
+  <link rel="stylesheet" href="theme.css">
+  <style>
+    body { max-width: 560px; margin: 0 auto; padding: 24px 16px; }
+    h1 { font-size: 20px; }
+    label { display: block; font-weight: 600; margin-top: 16px; }
+    input { width: 100%; padding: 8px 10px; margin-top: 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--fg); }
+    .hint { font-size: 12px; color: var(--muted); margin: 4px 0 0; font-weight: 400; }
+    .buttons { display: flex; gap: 8px; margin-top: 20px; flex-wrap: wrap; }
+    .keyrow { display: flex; gap: 8px; }
+    .keyrow input { flex: 1; }
+    .keyrow button { margin-top: 4px; }
+    ul.checks { padding-left: 18px; }
+  </style>
+</head>
+<body>
+  <h1>Concours Tracker : options</h1>
+  <p class="muted">L'extension préremplit les formulaires avec le profil enregistré sur votre serveur. Elle ne soumet jamais un formulaire et ne coche jamais les cases de consentement.</p>
+
+  <form id="form" autocomplete="off">
+    <label for="serverUrl">Adresse du serveur
+      <input id="serverUrl" type="text" inputmode="url" placeholder="http://192.168.1.20:8080" spellcheck="false" required>
+      <span class="hint">Adresse du conteneur sur votre NAS (réseau local ou VPN uniquement).</span>
+    </label>
+
+    <label for="apiKey">Clé API
+      <span class="keyrow">
+        <input id="apiKey" type="password" placeholder="Valeur de API_KEY du fichier .env" spellcheck="false" autocomplete="off" required>
+        <button type="button" id="toggle-key" aria-pressed="false">Afficher</button>
+      </span>
+    </label>
+
+    <div class="buttons">
+      <button type="submit" class="primary">Enregistrer</button>
+      <button type="button" id="btn-test">Tester la connexion</button>
+    </div>
+  </form>
+
+  <div id="result" class="msg" role="status" hidden></div>
+  <script src="api.js"></script>
+  <script src="common.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

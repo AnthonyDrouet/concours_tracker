@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Formulaire de test — jeu concours</title>
+<style>
+  body { font: 15px sans-serif; max-width: 640px; margin: 20px auto; }
+  label { display: block; margin-top: 8px; }
+  .custom-radio input { position: absolute; opacity: 0; width: 0; height: 0; }
+  .custom-radio label { display: inline-block; padding: 4px 10px; border: 1px solid #888; border-radius: 4px; margin-right: 6px; cursor: pointer; }
+  .trap { position: absolute; left: -9999px; }
+</style>
+</head>
+<body>
+<h1>Gagnez un séjour</h1>
+<form id="f">
+  <div class="custom-radio" id="civ">
+    <input type="radio" name="civilite" id="civ-f" value="2"><label for="civ-f">Madame</label>
+    <input type="radio" name="civilite" id="civ-m" value="1"><label for="civ-m">Monsieur</label>
+  </div>
+
+  <label for="prenom">Prénom *</label><input id="prenom" name="prenom" class="rx">
+  <label for="nom">Nom *</label><input id="nom" name="nom" class="rx">
+  <label for="mail">Votre adresse e-mail</label><input id="mail" type="email" name="f_3" class="rx">
+  <label for="t1">Mobile</label><input id="t1" name="t1" placeholder="06 12 34 56 78" class="rx">
+  <label for="addr">Adresse</label><input id="addr" name="addr" class="rx">
+  <label for="compl">Complément d'adresse</label><input id="compl" name="compl" value="Bât. B" class="rx">
+  <label for="cp">Code postal</label><input id="cp" name="cp" class="rx">
+  <label for="ville">Ville</label><input id="ville" name="ville" class="rx">
+  <label for="pays">Pays</label>
+  <select id="pays" name="pays"><option value="">Choisir</option><option value="BE">Belgique</option><option value="FR">France</option></select>
+
+  <label for="dn">Date de naissance</label><input id="dn" name="dn" placeholder="jj/mm/aaaa" class="lazy">
+
+  <fieldset><legend>Date de naissance (alternative)</legend>
+    <select id="j" name="jour"><option value="">Jour</option></select>
+    <select id="m" name="mois"><option value="">Mois</option><option>Janvier</option><option>Février</option><option>Mars</option></select>
+    <select id="a" name="annee"><option value="">Année</option><option>1984</option><option>1985</option></select>
+  </fieldset>
+
+  <label for="q">Quelle est votre couleur préférée ?</label><input id="q" name="q">
+
+  <input class="trap" name="email2" tabindex="-1" autocomplete="off" id="honeypot">
+
+  <label><input type="checkbox" name="cgu" id="cgu"> J'accepte le règlement du jeu</label>
+  <label><input type="checkbox" name="nl" id="nl"> Je souhaite recevoir la newsletter</label>
+  <label><input type="checkbox" name="part" id="part"> Offres de nos partenaires</label>
+
+  <div class="g-recaptcha" data-sitekey="test" style="width:300px;height:40px;border:1px solid #ccc">[CAPTCHA]</div>
+  <button type="submit" id="submit">Valider ma participation</button>
+</form>
+
+<script>
+  // Jours 1..31
+  const j = document.getElementById('j');
+  for (let i = 1; i <= 31; i++) { const o = document.createElement('option'); o.value = String(i); o.textContent = String(i).padStart(2, '0'); j.appendChild(o); }
+
+  window.__submitted = 0;
+  window.__state = {};      // état « React »
+  window.__events = [];     // champs ayant reçu un événement
+  document.getElementById('f').addEventListener('submit', (e) => { e.preventDefault(); window.__submitted++; });
+
+  // Simulation du « value tracker » de React : l'état ne change que si `input` est émis ET la valeur diffère.
+  document.querySelectorAll('.rx').forEach((node) => {
+    const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    let tracked = String(node.value);
+    Object.defineProperty(node, 'value', { configurable: true, get() { return desc.get.call(this); }, set(v) { tracked = String(v); desc.set.call(this, v); } });
+    node.addEventListener('input', () => {
+      const real = desc.get.call(node);
+      if (real !== tracked) { tracked = real; window.__state[node.name] = real; window.__events.push(node.name); }
+    });
+  });
+  // Simulation Vue v-model.lazy : n'écoute que `change`.
+  document.getElementById('dn').addEventListener('change', (e) => { window.__state.dn = e.target.value; });
+  // Selects / radios : écoute change.
+  ['pays', 'j', 'm', 'a'].forEach((id) => document.getElementById(id).addEventListener('change', (e) => { window.__state[id] = e.target.value; }));
+  document.querySelectorAll('input[name=civilite]').forEach((r) => r.addEventListener('change', (e) => { window.__state.civilite = e.target.value; }));
+</script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+# Concours Tracker : compose autonome (aucun fichier .env, aucun dossier à créer sur l'hôte).
+# À coller tel quel dans l'éditeur de stack de Dockhand (ou `docker compose up -d`).
+#
+# - Les données (base, profil, jetons Gmail, clé API) vivent dans le volume nommé `concours_data`.
+# - La clé d'accès est générée au premier démarrage : lisez-la dans les logs du conteneur
+#   (ligne « Clé API générée ») ou imposez la vôtre en décommentant API_KEY ci-dessous.
+# - Remplacez OWNER par votre compte GitHub (voir le README, section « Dockhand »).
+services:
+  concours:
+    image: ghcr.io/OWNER/concours-tracker:latest
+    # Variante sans registre : construire depuis le dépôt Git (remplacer `image:` ci-dessus par ceci)
+    # build:
+    #   context: https://github.com/OWNER/concours-tracker.git#main
+    container_name: concours-tracker
+    ports:
+      - "8080:8080"
+    volumes:
+      - concours_data:/data
+    environment:
+      TZ: Europe/Paris
+      # API_KEY: "mettez-ici-une-longue-valeur-aleatoire"   # facultatif
+      COLLECT_CRON: "30 1 * * *"     # collecte quotidienne (réglable ensuite dans l'interface)
+      GMAIL_SORT_EVERY_HOURS: "2"    # tri Gmail toutes les N heures
+    restart: unless-stopped
+
+volumes:
+  concours_data:

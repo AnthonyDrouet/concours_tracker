@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Concours Tracker{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+  {% block head %}{% endblock %}
+</head>
+<body>
+{% if page != "login" %}
+<header class="top"><div class="in">
+  <span class="brand">Concours Tracker</span>
+  <nav>
+    <a href="/" class="{{ 'on' if page == 'dashboard' }}">Tableau de bord</a>
+    <a href="/contests" class="{{ 'on' if page == 'contests' }}">Concours</a>
+    <a href="/profile" class="{{ 'on' if page == 'profile' }}">Profil</a>
+    <a href="/settings" class="{{ 'on' if page == 'settings' }}">Réglages</a>
+    <a href="/journal" class="{{ 'on' if page == 'journal' }}">Journal</a>
+  </nav>
+  <form method="post" action="/logout"><button type="submit">Déconnexion</button></form>
+</div></header>
+{% endif %}
+<main>{% block content %}{% endblock %}</main>
+<script src="/static/app.js" defer></script>
+</body>
+</html>

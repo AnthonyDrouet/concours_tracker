@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% set page = "settings" %}
+{% block title %}Réglages – Concours Tracker{% endblock %}
+{% block content %}
+<h1>Réglages</h1>
+{% if saved %}<div class="flash ok">Réglages enregistrés.</div>{% endif %}
+{% for e in errors %}<div class="flash err">{{ e }}</div>{% endfor %}
+<form class="card" method="post" action="/settings">
+  <h2 style="margin:0">Filtres du collecteur</h2>
+  <fieldset><legend>Mécaniques acceptées</legend>
+    {% for key, label in MECHANICS.items() %}
+    <label class="inline"><input type="checkbox" name="mechanics" value="{{ key }}" {{ 'checked' if key in mechanics_sel }}> {{ label }}</label>
+    {% endfor %}
+  </fieldset>
+  <fieldset><legend>Fréquences acceptées</legend>
+    {% for key, label in FREQUENCIES.items() %}
+    <label class="inline"><input type="checkbox" name="frequencies" value="{{ key }}" {{ 'checked' if key in frequencies_sel }}> {{ label }}</label>
+    {% endfor %}
+  </fieldset>
+  <p class="hint" style="margin:0">Tout coché = aucune restriction.</p>
+  <label class="inline"><input type="checkbox" name="exclude_purchase" value="1" {{ 'checked' if exclude_purchase }}> Exclure les concours avec obligation d'achat</label>
+  <label>Note minimale (0 à 6) <input type="number" name="min_rating" min="0" max="6" step="0.1" value="{{ min_rating }}"></label>
+  <label>Mots-clés à inclure (séparés par des virgules, vide = pas de contrainte)
+    <textarea name="keywords_include">{{ kw_include }}</textarea></label>
+  <label>Mots-clés à exclure <textarea name="keywords_exclude">{{ kw_exclude }}</textarea></label>
+  <label>Maximum de nouveaux concours par passe <input type="number" name="max_new_per_run" min="1" max="2000" value="{{ max_new }}"></label>
+
+  <h2 style="margin:8px 0 0">Planification</h2>
+  <label>Heure de passage du collecteur (une fois par jour) <input type="time" name="collect_time" value="{{ collect_time }}" required></label>
+  <label>Tri Gmail : toutes les N heures <input type="number" name="gmail_every_hours" min="1" max="168" value="{{ gmail_every }}"></label>
+  <p class="hint" style="margin:0">Le fuseau horaire est celui du serveur (variable <code>TZ</code>).</p>
+  <button class="primary" type="submit">Enregistrer</button>
+</form>
+<form class="card" method="post" action="/settings/gmail" enctype="multipart/form-data">
+  <h2 style="margin:0">Connexion Gmail</h2>
+  <p class="hint" style="margin:0">
+    token.json : {{ "présent" if gmail_token else "absent (le tri Gmail est ignoré)" }} ·
+    credentials.json : {{ "présent" if gmail_credentials else "absent" }}.
+    Ces fichiers se créent sur votre PC avec <code>auth_setup.py</code> (voir le guide Gmail) puis s'envoient ici.
+    Ce sont des secrets : ils sont enregistrés dans le volume du conteneur, lisibles par le seul serveur.</p>
+  <label>token.json <input type="file" name="token" accept=".json,application/json"></label>
+  <label>credentials.json <input type="file" name="credentials" accept=".json,application/json"></label>
+  <button class="primary" type="submit">Envoyer</button>
+</form>
+
+{% endblock %}

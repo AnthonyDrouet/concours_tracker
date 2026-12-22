@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Concours Tracker</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <h1>Concours Tracker</h1>
+    <span id="conn" class="pill" role="status">Connexion…</span>
+  </header>
+
+  <main>
+    <p id="tab-host" class="muted small"></p>
+
+    <section id="contest" class="card" hidden>
+      <h2 id="c-title"></h2>
+      <dl>
+        <div><dt>Organisateur</dt><dd id="c-org"></dd></div>
+        <div><dt>Lot</dt><dd id="c-prize"></dd></div>
+        <div><dt>Statut</dt><dd id="c-status"></dd></div>
+        <div><dt>Fin</dt><dd id="c-ends"></dd></div>
+        <div><dt>Prochaine participation</dt><dd id="c-next"></dd></div>
+      </dl>
+      <div id="answer-box" hidden>
+        <strong>Réponse connue</strong>
+        <div class="answer"><span id="c-answer"></span><button id="btn-copy" type="button">Copier</button></div>
+      </div>
+    </section>
+
+    <p id="no-contest" class="msg warn" hidden>Aucun concours enregistré ne correspond à cet onglet. Vous pouvez tout de même préremplir le formulaire.</p>
+
+    <div id="message" class="msg" role="alert" hidden></div>
+    <button id="btn-perm" type="button" hidden>Autoriser l'accès au serveur</button>
+    <button id="btn-options" type="button" hidden>Ouvrir les options</button>
+
+    <div class="actions">
+      <button id="btn-prefill" class="primary" type="button" disabled>Préremplir le formulaire</button>
+      <div class="row">
+        <button id="btn-played" type="button" disabled>Marquer joué</button>
+        <button id="btn-ignore" type="button" disabled>Ignorer</button>
+      </div>
+    </div>
+
+    <section id="summary" class="card" hidden aria-live="polite"></section>
+  </main>
+
+  <footer>
+    <a id="open-dashboard" href="#" target="_blank" rel="noopener" hidden>Ouvrir le tableau de bord</a>
+    <a id="open-options" href="#">Options</a>
+  </footer>
+
+  <script src="api.js"></script>
+  <script src="common.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

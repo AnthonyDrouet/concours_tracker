@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% set page = "login" %}
+{% block title %}Connexion – Concours Tracker{% endblock %}
+{% block content %}
+<div class="login">
+  <h1>Concours Tracker</h1>
+  {% if not configured %}<div class="flash err">API_KEY n'est pas configurée sur le serveur : connexion impossible.</div>{% endif %}
+  {% if error %}<div class="flash err">{{ error }}</div>{% endif %}
+  <form method="post" action="/login" class="card">
+    <label>Clé d'accès (la même que la clé API)
+      <input type="password" name="key" autocomplete="current-password" autofocus required>
+    </label>
+    <button class="primary" type="submit">Se connecter</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,167 @@
+"""Orchestration du collecte : pages quotidiennes -> filtres -> insertion idempotente."""
+
+from __future__ import annotations
+
+import logging
+import sqlite3
+from datetime import date, datetime, timedelta
+from typing import Protocol
+
+from . import filters as flt
+from .client import DEFAULT_BASE_URL, DEFAULT_USER_AGENT, CollectorBlocked, FetchError, PoliteClient
+from .parser import SOURCE, day_page_url, parse_detail, parse_listing
+
+log = logging.getLogger(__name__)
+
+# Colonnes insérées (le reste est géré par les valeurs par défaut du schéma).
+COLUMNS = [
+    "source", "source_id", "source_url", "participate_url", "title", "organizer", "prize",
+    "mechanic", "frequency", "rating", "requires_purchase", "ends_at", "added_at", "answer", "status",
+]
+
+
+class Fetcher(Protocol):
+    def get(self, url: str) -> str: ...
+
+
+def _connect(db_path: str, read_only: bool) -> sqlite3.Connection:
+    uri = f"file:{db_path}?mode={'ro' if read_only else 'rw'}"
+    conn = sqlite3.connect(uri, uri=True, timeout=30)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    return conn
+
+
+def run_collect(
+    db_path: str,
+    *,
+    max_days_back: int = 1,
+    config: dict | None = None,
+    dry_run: bool = False,
+    fetcher: Fetcher | None = None,
+    today: date | None = None,
+) -> dict:
+    """Récupère les nouveaux concours, filtre et insère (INSERT OR IGNORE sur (source, source_id)).
+
+    ``max_days_back`` = nombre de pages quotidiennes lues : 1 = aujourd'hui seulement,
+    2 = aujourd'hui + hier, etc. (le chevauchement est sans risque : insertion idempotente).
+
+    ``config`` (optionnel) : ``filters`` (dict qui surcharge settings.collector_filters),
+    ``base_url``, ``user_agent``, ``delay`` (>= 2 s), ``fetch_details`` (défaut True).
+    ``fetcher`` / ``today`` : injectables pour les tests.
+    En ``dry_run`` : aucune écriture, et les fiches individuelles ne sont pas téléchargées.
+
+    Retourne {"fetched", "inserted", "filtered_out", "errors", ...}.
+    """
+    config = config or {}
+    stats: dict = {"fetched": 0, "inserted": 0, "filtered_out": 0, "errors": [], "already_known": 0}
+    if dry_run:
+        stats["preview"] = []
+    today = today or datetime.now().date()
+    base_url = config.get("base_url", DEFAULT_BASE_URL)
+    days = max(1, int(max_days_back))
+
+    try:
+        conn = _connect(db_path, read_only=dry_run)
+    except sqlite3.Error as exc:
+        stats["errors"].append(f"base inaccessible ({db_path}) : {exc}")
+        return stats
+
+    own_client = None
+    try:
+        try:
+            known = {r[0] for r in conn.execute("SELECT source_id FROM contests WHERE source = ?", (SOURCE,))}
+        except sqlite3.Error as exc:
+            stats["errors"].append(f"table contests absente ? (init_db non exécuté) : {exc}")
+            return stats
+        f = flt.load_filters(conn, config.get("filters"))
+
+        if fetcher is None:
+            fetcher = own_client = PoliteClient(
+                base_url,
+                user_agent=config.get("user_agent", DEFAULT_USER_AGENT),
+                delay=config.get("delay", 2.0),
+            )
+
+        # 1. Pages quotidiennes
+        found: dict[str, dict] = {}
+        blocked = False
+        for offset in range(days):
+            day = today - timedelta(days=offset)
+            url = day_page_url(base_url, day, today)
+            try:
+                html = fetcher.get(url)
+            except CollectorBlocked as exc:
+                stats["errors"].append(str(exc))
+                blocked = True
+                break
+            except FetchError as exc:
+                stats["errors"].append(f"page {url} : {exc}")
+                continue
+            contests, errs = parse_listing(html, base_url, day)
+            stats["errors"] += [f"{url} : {e}" for e in errs]
+            for c in contests:
+                found.setdefault(c["source_id"], c)
+        stats["fetched"] = len(found)
+
+        # 2. Filtrage + limite par run (les plus récents d'abord : id décroissant)
+        candidates: list[dict] = []
+        today_iso = today.isoformat()
+        for cid in sorted(found, key=lambda x: int(x), reverse=True):
+            c = found[cid]
+            if cid in known:
+                stats["already_known"] += 1
+                continue
+            if c.get("ends_at") and c["ends_at"] < today_iso:
+                stats["filtered_out"] += 1
+                continue
+            if flt.check(c, f):
+                stats["filtered_out"] += 1
+                continue
+            candidates.append(c)
+        if len(candidates) > f.max_new_per_run:
+            log.info("Limite max_new_per_run=%d atteinte (%d candidats)", f.max_new_per_run, len(candidates))
+            candidates = candidates[: f.max_new_per_run]
+
+        # 3. Fiches (lien de participation, achat) puis refiltrage, puis insertion
+        to_insert: list[dict] = []
+        for c in candidates:
+            if not dry_run and not blocked and config.get("fetch_details", True):
+                try:
+                    detail = parse_detail(fetcher.get(c["source_url"]), base_url)
+                    c.update({k: v for k, v in detail.items() if v})
+                    if c.get("answer") is None and detail.get("answer"):
+                        c["answer"] = detail["answer"]
+                except CollectorBlocked as exc:
+                    stats["errors"].append(str(exc))
+                    blocked = True
+                except FetchError as exc:
+                    stats["errors"].append(f"fiche {c['source_id']} : {exc}")
+                except Exception as exc:  # fiche illisible : jamais bloquant
+                    stats["errors"].append(f"fiche {c['source_id']} illisible : {exc}")
+            if flt.check(c, f):
+                stats["filtered_out"] += 1
+                continue
+            to_insert.append(c)
+            if dry_run:
+                stats["preview"].append({k: c.get(k) for k in ("source_id", "title", "mechanic", "frequency", "rating", "requires_purchase", "ends_at")})
+
+        if dry_run:
+            stats["would_insert"] = len(to_insert)
+            return stats
+
+        placeholders = ", ".join("?" for _ in COLUMNS)
+        sql = f"INSERT OR IGNORE INTO contests ({', '.join(COLUMNS)}) VALUES ({placeholders})"
+        with conn:  # une transaction pour tout le lot
+            for c in to_insert:
+                row = {**c, "status": "new"}
+                cur = conn.execute(sql, [row.get(k) for k in COLUMNS])
+                stats["inserted"] += cur.rowcount
+        return stats
+    except sqlite3.Error as exc:
+        stats["errors"].append(f"erreur base de données : {exc}")
+        return stats
+    finally:
+        if own_client is not None:
+            own_client.close()
+        conn.close()

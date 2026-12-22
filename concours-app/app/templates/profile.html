@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% set page = "profile" %}
+{% block title %}Profil – Concours Tracker{% endblock %}
+{% block content %}
+<h1>Profil de participation</h1>
+<p class="hint">Ces informations restent sur votre NAS ; l'extension Chrome les utilise pour préremplir les formulaires (vous validez toujours vous-même).</p>
+{% if saved %}<div class="flash ok">Profil enregistré.</div>{% endif %}
+<form class="card" method="post" action="/profile" autocomplete="off">
+  <label>Civilité
+    <select name="civilite">
+      <option value="" {{ 'selected' if not profile.civilite }}>—</option>
+      <option value="M" {{ 'selected' if profile.civilite == 'M' }}>M</option>
+      <option value="Mme" {{ 'selected' if profile.civilite == 'Mme' }}>Mme</option>
+    </select>
+  </label>
+  <label>Prénom <input type="text" name="prenom" value="{{ profile.prenom }}" maxlength="100"></label>
+  <label>Nom <input type="text" name="nom" value="{{ profile.nom }}" maxlength="100"></label>
+  <label>Adresse e-mail <input type="email" name="email" value="{{ profile.email }}" maxlength="200"></label>
+  <label>Téléphone <input type="tel" name="telephone" value="{{ profile.telephone }}" maxlength="30"></label>
+  <label>Adresse <input type="text" name="adresse" value="{{ profile.adresse }}" maxlength="200"></label>
+  <label>Complément d'adresse <input type="text" name="complement" value="{{ profile.complement }}" maxlength="200"></label>
+  <label>Code postal <input type="text" name="code_postal" value="{{ profile.code_postal }}" maxlength="10" inputmode="numeric"></label>
+  <label>Ville <input type="text" name="ville" value="{{ profile.ville }}" maxlength="100"></label>
+  <label>Pays <input type="text" name="pays" value="{{ profile.pays }}" maxlength="100"></label>
+  <label>Date de naissance <input type="text" name="date_naissance" value="{{ profile.date_naissance }}" placeholder="JJ/MM/AAAA" maxlength="10"></label>
+  <button class="primary" type="submit">Enregistrer</button>
+</form>
+{% endblock %}

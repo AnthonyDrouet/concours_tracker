@@ -1,0 +1,23 @@
+// JS léger : actions rapides sans rechargement (la page reste utilisable sans JS).
+document.addEventListener("submit", async (ev) => {
+  const form = ev.target.closest("form[data-ajax]");
+  if (!form) return;
+  ev.preventDefault();
+  const card = form.closest(".contest");
+  try {
+    const resp = await fetch(form.action, {
+      method: "POST",
+      body: new URLSearchParams(new FormData(form)),
+      headers: { "X-Requested-With": "fetch" },
+      credentials: "same-origin",
+    });
+    if (!resp.ok) throw new Error("HTTP " + resp.status);
+    const tpl = document.createElement("template");
+    tpl.innerHTML = (await resp.text()).trim();
+    const fresh = tpl.content.firstElementChild;
+    // Sur une liste filtrée par statut, on laisse la carte mise à jour visible ; un rechargement affichera le tri.
+    if (card && fresh) card.replaceWith(fresh);
+  } catch (err) {
+    alert("L'action a échoué : " + err.message);
+  }
+});
