@@ -161,7 +161,7 @@ def test_load_filters_from_settings_and_bad_json(db):
 # ------------------------------------------------------------------- run_collect
 def test_run_collect_inserts_and_is_idempotent(db):
     fetcher = FakeFetcher()
-    s1 = run_collect(db, max_days_back=2, fetcher=fetcher, today=TODAY)
+    s1 = run_collect(db, max_days_back=2, fetcher=fetcher, today=TODAY, config={"fetch_details": True})
     # 6 de aujourd'hui + 479800 d'hier (479875 en doublon)
     assert s1["fetched"] == 7
     # rejetés : 480310 (achat) ; 480300 etc. acceptés
@@ -230,7 +230,7 @@ def test_missing_table_reported_not_raised(tmp_path):
 def test_detail_failure_not_blocking(db):
     pages = FakeFetcher().pages
     del pages[BASE + "concours/479875.html"]  # fiche en 404
-    s = run_collect(db, fetcher=FakeFetcher(pages), today=TODAY)
+    s = run_collect(db, fetcher=FakeFetcher(pages), today=TODAY, config={"fetch_details": True})
     assert s["inserted"] == 5
     assert any("fiche 479875" in e for e in s["errors"])
 

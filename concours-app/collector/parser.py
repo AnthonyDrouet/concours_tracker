@@ -20,7 +20,7 @@ from bs4 import BeautifulSoup, Tag
 log = logging.getLogger(__name__)
 
 SOURCE = "jeu-concours.biz"
-CONTEST_HREF = re.compile(r"/concours/(\d+)\.html")
+CONTEST_HREF = re.compile(r"(?:^|/)concours/(\d+)\.html")
 CLOSE_HREF = re.compile(r"concours-clos-le-(\d{2})-(\d{2})-(\d{4})\.html")
 ADDED_RE = re.compile(r"ajout[ée]+\s+le\s+(\d{2})/(\d{2})/(\d{4})", re.I)
 GAME_NO_RE = re.compile(r"jeu\s*n[°o]\s*(\d+)", re.I)
@@ -32,6 +32,8 @@ PICTO_MECHANICS = [
     ("instant", "instant_gagnant"),
     ("gagnant", "instant_gagnant"),
     ("test", "test_produit"),
+    ("cr[ée]atif", "creatif"),
+    ("score", "score"),
     ("tas", "tirage_au_sort"),
     ("tirage", "tirage_au_sort"),
 ]
@@ -193,11 +195,16 @@ def _parse_block(cid: str, block: Tag, base_url: str, page_date: date) -> dict:
     if not prize:
         raise ValueError(f"jeu {cid} : section « Cadeaux à gagner » introuvable")
 
-    # Pictos : src, alt et title des images du bloc.
-    hints = " ".join(
+    # Pictos : libellés réels (« Tirage au sort », « Concours sur Instagram », « Concours avec obligation
+    # d'achat »…) lus dans <ul class="picto-bulle"> ; en complément, src/alt/title des images éventuelles.
+    picto_text = " ".join(
+        _clean(li.get("data-original-title") or li.get("title") or li.get_text(" "))
+        for li in block.select("ul.picto-bulle li")
+    )
+    hints = (picto_text + " " + " ".join(
         f"{img.get('src', '').rsplit('/', 1)[-1]} {img.get('alt', '')} {img.get('title', '')}"
         for img in block.find_all("img")
-    ).casefold()
+    )).casefold()
     mechanic = None
     for key, value in PICTO_MECHANICS:
         if re.search(rf"(?<![a-z]){key}", hints):
@@ -221,8 +228,10 @@ def _parse_block(cid: str, block: Tag, base_url: str, page_date: date) -> dict:
     if mr:
         rating = min(6.0, max(0.0, float(mr.group(1).replace(",", "."))))
 
-    requires_purchase = detect_purchase(f"{principle} {prize}") or bool(
-        re.search(r"achat", hints) and not re.search(r"sans[-_ ]?achat", hints)
+    requires_purchase = (
+        detect_purchase(f"{principle} {prize}")
+        or detect_purchase(picto_text)
+        or bool(re.search(r"achat", hints) and not re.search(r"sans[-_ ]?achat", hints) and not NO_PURCHASE_RE.search(hints))
     )
 
     # Date d'ajout.
@@ -279,6 +288,20 @@ def parse_listing(html: str, base_url: str, page_date: date) -> tuple[list[dict]
         except Exception as exc:
             errors.append(f"jeu {cid} : {exc}")
     return contests, errors
+
+
+def parse_next_page(html: str, page_url: str) -> str | None:
+    """URL de la page suivante (lien « SUIVANT », ex. ``?page=2``) ou None s'il n'y en a plus."""
+    try:
+        soup = BeautifulSoup(html, "html.parser")
+    except Exception:
+        return None
+    for a in soup.find_all("a", href=True):
+        if _clean(a.get_text()).casefold() in ("suivant", "page suivante", "suivant »", "›", "»"):
+            nxt = urljoin(page_url, a["href"].strip())
+            if nxt != page_url:
+                return nxt
+    return None
 
 
 def parse_detail(html: str, base_url: str) -> dict:

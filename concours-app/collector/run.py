@@ -9,7 +9,7 @@ from typing import Protocol
 
 from . import filters as flt
 from .client import DEFAULT_BASE_URL, DEFAULT_USER_AGENT, CollectorBlocked, FetchError, PoliteClient
-from .parser import SOURCE, day_page_url, parse_detail, parse_listing
+from .parser import SOURCE, day_page_url, parse_detail, parse_listing, parse_next_page
 
 log = logging.getLogger(__name__)
 
@@ -47,14 +47,15 @@ def run_collect(
     2 = aujourd'hui + hier, etc. (le chevauchement est sans risque : insertion idempotente).
 
     ``config`` (optionnel) : ``filters`` (dict qui surcharge settings.collector_filters),
-    ``base_url``, ``user_agent``, ``delay`` (>= 2 s), ``fetch_details`` (défaut True).
+    ``base_url``, ``user_agent``, ``delay`` (>= 2 s), ``max_pages`` (pages lues par jour, défaut 15),
+    ``fetch_details`` (défaut False : ouvrir une fiche /concours/<id>.html compte comme un clic pour l'organisateur).
     ``fetcher`` / ``today`` : injectables pour les tests.
     En ``dry_run`` : aucune écriture, et les fiches individuelles ne sont pas téléchargées.
 
     Retourne {"fetched", "inserted", "filtered_out", "errors", ...}.
     """
     config = config or {}
-    stats: dict = {"fetched": 0, "inserted": 0, "filtered_out": 0, "errors": [], "already_known": 0}
+    stats: dict = {"fetched": 0, "inserted": 0, "filtered_out": 0, "errors": [], "already_known": 0, "pages": 0}
     if dry_run:
         stats["preview"] = []
     today = today or datetime.now().date()
@@ -89,19 +90,27 @@ def run_collect(
         for offset in range(days):
             day = today - timedelta(days=offset)
             url = day_page_url(base_url, day, today)
-            try:
-                html = fetcher.get(url)
-            except CollectorBlocked as exc:
-                stats["errors"].append(str(exc))
-                blocked = True
+            seen_pages: set[str] = set()
+            max_pages = max(1, int(config.get("max_pages", 15)))
+            while url and url not in seen_pages and len(seen_pages) < max_pages:
+                seen_pages.add(url)
+                try:
+                    html = fetcher.get(url)
+                except CollectorBlocked as exc:
+                    stats["errors"].append(str(exc))
+                    blocked = True
+                    break
+                except FetchError as exc:
+                    stats["errors"].append(f"page {url} : {exc}")
+                    break
+                stats["pages"] += 1
+                contests, errs = parse_listing(html, base_url, day)
+                stats["errors"] += [f"{url} : {e}" for e in errs]
+                for c in contests:
+                    found.setdefault(c["source_id"], c)
+                url = parse_next_page(html, url) if contests else None
+            if blocked:
                 break
-            except FetchError as exc:
-                stats["errors"].append(f"page {url} : {exc}")
-                continue
-            contests, errs = parse_listing(html, base_url, day)
-            stats["errors"] += [f"{url} : {e}" for e in errs]
-            for c in contests:
-                found.setdefault(c["source_id"], c)
         stats["fetched"] = len(found)
 
         # 2. Filtrage + limite par run (les plus récents d'abord : id décroissant)
@@ -126,7 +135,7 @@ def run_collect(
         # 3. Fiches (lien de participation, achat) puis refiltrage, puis insertion
         to_insert: list[dict] = []
         for c in candidates:
-            if not dry_run and not blocked and config.get("fetch_details", True):
+            if not dry_run and not blocked and config.get("fetch_details", False):
                 try:
                     detail = parse_detail(fetcher.get(c["source_url"]), base_url)
                     c.update({k: v for k, v in detail.items() if v})
