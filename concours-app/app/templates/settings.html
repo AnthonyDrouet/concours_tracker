@@ -17,7 +17,12 @@
     <label class="inline"><input type="checkbox" name="frequencies" value="{{ key }}" {{ 'checked' if key in frequencies_sel }}> {{ label }}</label>
     {% endfor %}
   </fieldset>
-  <p class="hint" style="margin:0">Tout coché = aucune restriction.</p>
+  <fieldset><legend>Réseaux sociaux à collecter</legend>
+    {% for key in NETWORKS %}
+    <label class="inline"><input type="checkbox" name="networks" value="{{ key }}" {{ 'checked' if key in networks_sel }}> {{ CATEGORIES[key] }}</label>
+    {% endfor %}
+  </fieldset>
+  <p class="hint" style="margin:0">Tout coché = aucune restriction. Décochez un réseau pour ne plus collecter ses concours ; ceux déjà enregistrés restent dans la liste.</p>
   <label class="inline"><input type="checkbox" name="exclude_purchase" value="1" {{ 'checked' if exclude_purchase }}> Exclure les concours avec obligation d'achat</label>
   <label>Note minimale (0 à 6) <input type="number" name="min_rating" min="0" max="6" step="0.1" value="{{ min_rating }}"></label>
   <label>Mots-clés à inclure (séparés par des virgules, vide = pas de contrainte)

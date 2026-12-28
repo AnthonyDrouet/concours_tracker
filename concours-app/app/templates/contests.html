@@ -21,7 +21,7 @@
   </select>
   <button class="primary" type="submit">Filtrer</button>
 </form>
-<div class="list">
+<div class="list" data-only-statuses="{{ status }}">
   {% for c in items %}{% include "_contest.html" %}{% else %}<p class="empty">Aucun concours ne correspond.</p>{% endfor %}
 </div>
 {% if pages > 1 %}

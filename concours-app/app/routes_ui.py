@@ -12,7 +12,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 
 from . import __version__, config, jobs, scheduler as sched, services, security
 from .db import PROFILE_KEYS, get_db, get_profile, get_setting, set_setting, update_profile
-from .templating import FREQUENCIES, MECHANICS, templates
+from .templating import FREQUENCIES, MECHANICS, NETWORKS, templates
 
 log = logging.getLogger(__name__)
 
@@ -114,7 +114,13 @@ def contest_action(
     if contest is None:
         raise HTTPException(status_code=404, detail="Concours introuvable")
     if request.headers.get("x-requested-with") == "fetch":
-        return templates.TemplateResponse(request, "_contest.html", {"c": contest})
+        # Statut et compteurs à jour : le script masque la carte si besoin et rafraîchit les tuiles sans recharger.
+        stats = services.get_stats(conn)
+        counters = {"to_play_today": stats["to_play_today"], "ending_48h": stats["ending_48h"]}
+        counters.update({f"status:{k}": v for k, v in stats["by_status"].items()})
+        return templates.TemplateResponse(
+            request, "_contest.html", {"c": contest},
+            headers={"X-Contest-Status": contest["status"], "X-Stats": json.dumps(counters)})
     return RedirectResponse(request.headers.get("referer") or "/contests", status_code=303)
 
 
@@ -143,6 +149,7 @@ def _settings_context(conn: sqlite3.Connection) -> dict[str, Any]:
         "filters": filters,
         "mechanics_sel": filters.get("mechanics") or list(MECHANICS),
         "frequencies_sel": filters.get("frequencies") or list(FREQUENCIES),
+        "networks_sel": [n for n in NETWORKS if n not in (filters.get("categories_exclude") or [])],
         "exclude_purchase": filters.get("exclude_purchase", True),
         "min_rating": filters.get("min_rating", 0),
         "max_new": filters.get("max_new_per_run", 200),
@@ -174,6 +181,12 @@ async def settings_save(request: Request, conn: sqlite3.Connection = Depends(get
             filters[key] = chosen
         else:
             filters.pop(key, None)
+    # Réseaux sociaux : une case décochée = ce réseau n'est plus collecté
+    excluded = [n for n in NETWORKS if n not in form.getlist("networks")]
+    if excluded:
+        filters["categories_exclude"] = excluded
+    else:
+        filters.pop("categories_exclude", None)
     filters["exclude_purchase"] = form.get("exclude_purchase") == "1"
     try:
         rating = float(str(form.get("min_rating", "0")).replace(",", ".") or 0)
@@ -208,6 +221,7 @@ async def settings_save(request: Request, conn: sqlite3.Connection = Depends(get
         ctx = _settings_context(conn)
         ctx.update(
             mechanics_sel=form.getlist("mechanics"), frequencies_sel=form.getlist("frequencies"),
+            networks_sel=form.getlist("networks"),
             exclude_purchase=filters["exclude_purchase"], kw_include=form.get("keywords_include", ""),
             kw_exclude=form.get("keywords_exclude", ""), collect_time=collect_time or ctx["collect_time"],
         )

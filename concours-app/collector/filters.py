@@ -47,6 +47,7 @@ class Filters:
     frequencies: list[str] = field(default_factory=list)
     keywords_include: list[str] = field(default_factory=list)
     keywords_exclude: list[str] = field(default_factory=list)
+    categories_exclude: list[str] = field(default_factory=list)  # ex. ['facebook', 'x_twitter']
     max_new_per_run: int = 200
 
     @classmethod
@@ -74,6 +75,7 @@ class Filters:
             frequencies=[_norm(f) for f in _str_list(raw.get("frequencies"))],
             keywords_include=[_norm(k) for k in _str_list(raw.get("keywords_include"))],
             keywords_exclude=[_norm(k) for k in _str_list(raw.get("keywords_exclude"))],
+            categories_exclude=[_norm(c) for c in _str_list(raw.get("categories_exclude"))],
             max_new_per_run=max(0, max_new),
         )
 
@@ -107,6 +109,9 @@ def check(contest: dict, f: Filters) -> str | None:
     """
     if f.exclude_purchase and contest.get("requires_purchase"):
         return "obligation_achat"
+    cats = contest.get("categories") or ""  # format « ,instagram,tirage_au_sort, »
+    if f.categories_exclude and any(f",{c}," in cats for c in f.categories_exclude):
+        return "categorie_exclue"
     mech = _norm(contest.get("mechanic"))
     if f.mechanics and mech and mech not in f.mechanics:
         return "mecanique"

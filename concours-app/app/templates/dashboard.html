@@ -4,10 +4,10 @@
 {% block content %}
 <h1>Tableau de bord</h1>
 <div class="tiles">
-  <a class="tile" href="#aujourdhui"><b>{{ stats.to_play_today }}</b><span>À jouer aujourd'hui</span></a>
-  <a class="tile" href="#bientot"><b>{{ stats.ending_48h }}</b><span>Fin sous 48 h</span></a>
+  <a class="tile" href="#aujourdhui"><b data-stat="to_play_today">{{ stats.to_play_today }}</b><span>À jouer aujourd'hui</span></a>
+  <a class="tile" href="#bientot"><b data-stat="ending_48h">{{ stats.ending_48h }}</b><span>Fin sous 48 h</span></a>
   {% for s in STATUSES %}
-  <a class="tile" href="/contests?status={{ s }}"><b>{{ stats.by_status[s] }}</b><span>{{ STATUS_LABELS[s] }}</span></a>
+  <a class="tile" href="/contests?status={{ s }}"><b data-stat="status:{{ s }}">{{ stats.by_status[s] }}</b><span>{{ STATUS_LABELS[s] }}</span></a>
   {% endfor %}
 </div>
 {% for key, label in [("collect","Collecte"),("gmail_sort","Tri Gmail")] %}
@@ -15,14 +15,14 @@
 {% endfor %}
 
 <h2 id="aujourdhui">À jouer aujourd'hui</h2>
-<div class="list">
+<div class="list" data-leave-statuses="ignored,won,lost,waiting">
   {% for c in today_list %}{% include "_contest.html" %}{% else %}
   <p class="empty">Rien à jouer pour le moment. Passez des concours « Nouveau » en « À jouer » depuis <a href="/contests?status=new">la liste</a>.</p>
   {% endfor %}
 </div>
 
 <h2 id="bientot">Se terminent bientôt (48 h)</h2>
-<div class="list">
+<div class="list" data-leave-statuses="ignored,won,lost,waiting">
   {% for c in ending %}{% include "_contest.html" %}{% else %}<p class="empty">Aucun concours ne se termine dans les 48 prochaines heures.</p>{% endfor %}
 </div>
 {% endblock %}

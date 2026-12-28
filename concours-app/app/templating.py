@@ -16,6 +16,9 @@ MECHANICS = {
 }
 FREQUENCIES = {"unique": "Unique", "quotidien": "Quotidien", "hebdomadaire": "Hebdomadaire", "mensuel": "Mensuel"}
 
+# Réseaux sociaux proposés dans les filtres du collecteur (identifiants = catégories)
+NETWORKS = ("instagram", "facebook", "x_twitter", "tiktok", "youtube")
+
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
 
@@ -61,4 +64,5 @@ templates.env.filters.update(
 templates.env.globals.update(
     STATUSES=services.STATUSES, STATUS_LABELS=services.STATUS_LABELS,
     MECHANICS=MECHANICS, FREQUENCIES=FREQUENCIES, CATEGORIES=services.CATEGORIES,
+    NETWORKS=NETWORKS,
 )
