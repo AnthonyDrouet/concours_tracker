@@ -5,7 +5,8 @@ document.addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const card = form.closest(".contest");
   try {
-    const resp = await fetch(form.action, {
+    // getAttribute et non form.action : le champ caché « action » du formulaire masquerait cette propriété.
+    const resp = await fetch(form.getAttribute("action"), {
       method: "POST",
       body: new URLSearchParams(new FormData(form)),
       headers: { "X-Requested-With": "fetch" },
