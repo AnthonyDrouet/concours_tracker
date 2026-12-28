@@ -6,7 +6,8 @@
     <span class="chip s-{{ c.status }}">{{ STATUS_LABELS.get(c.status, c.status) }}</span>
     {% if c.organizer %}<span>{{ c.organizer }}</span>{% endif %}
     {% if c.prize %}<span>Lot : {{ c.prize }}</span>{% endif %}
-    {% if c.mechanic %}<span class="chip">{{ c.mechanic | mechanic_label }}</span>{% endif %}
+    {% if not c.categories and c.mechanic %}<span class="chip">{{ c.mechanic | mechanic_label }}</span>{% endif %}
+    {% for k in c.categories %}<span class="chip cat">{{ CATEGORIES[k] }}</span>{% endfor %}
     {% if c.frequency %}<span class="chip">{{ c.frequency | frequency_label }}</span>{% endif %}
     {% if c.rating is not none %}<span>Note {{ c.rating }}/6</span>{% endif %}
     {% if c.requires_purchase %}<span class="chip bad">Achat requis</span>{% endif %}
@@ -14,7 +15,17 @@
     {% if c.next_play_at %}<span>Prochaine participation : {{ c.next_play_at | fr_date }}</span>{% endif %}
     {% if c.last_played_at %}<span>Joué le {{ c.last_played_at | fr_datetime }}</span>{% endif %}
   </div>
-  {% if c.answer %}<div class="meta">Réponse : <strong>{{ c.answer }}</strong></div>{% endif %}
+  {% if c.answer %}<div class="answer">Réponse : <strong>{{ c.answer }}</strong></div>{% endif %}
+  <details class="cats">
+    <summary>Catégories{% if c.categories %} ({{ c.categories | length }}){% endif %}</summary>
+    <form method="post" action="/ui/contests/{{ c.id }}/action" data-ajax data-autosubmit>
+      <input type="hidden" name="action" value="categories">
+      {% for key, label in CATEGORIES.items() %}
+      <label class="tag"><input type="checkbox" name="categories" value="{{ key }}" {{ 'checked' if key in c.categories }}><span>{{ label }}</span></label>
+      {% endfor %}
+      <noscript><button type="submit">Enregistrer</button></noscript>
+    </form>
+  </details>
   <div class="actions">
     {% if c.participate_url %}<a class="btn primary" href="{{ c.participate_url | safe_url }}" target="_blank" rel="noopener noreferrer">Ouvrir</a>
     {% else %}<a class="btn" href="{{ c.source_url | safe_url }}" target="_blank" rel="noopener noreferrer">Fiche</a>{% endif %}

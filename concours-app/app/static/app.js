@@ -16,8 +16,22 @@ document.addEventListener("submit", async (ev) => {
     tpl.innerHTML = (await resp.text()).trim();
     const fresh = tpl.content.firstElementChild;
     // Sur une liste filtrée par statut, on laisse la carte mise à jour visible ; un rechargement affichera le tri.
-    if (card && fresh) card.replaceWith(fresh);
+    if (card && fresh) {
+      // Garde le panneau « Catégories » ouvert pour enchaîner plusieurs cases.
+      const wasOpen = card.querySelector("details.cats")?.open;
+      card.replaceWith(fresh);
+      if (wasOpen && form.hasAttribute("data-autosubmit")) {
+        const d = fresh.querySelector("details.cats");
+        if (d) d.open = true;
+      }
+    }
   } catch (err) {
     alert("L'action a échoué : " + err.message);
   }
+});
+
+// Cases de catégories : enregistrement dès qu'on coche/décoche.
+document.addEventListener("change", (ev) => {
+  const form = ev.target.closest("form[data-autosubmit]");
+  if (form) form.requestSubmit();
 });

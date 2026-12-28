@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS contests (
   prize             TEXT,
   mechanic          TEXT,                       -- tirage_au_sort | instant_gagnant | test_produit | creatif | score | reseau_social | mail | autre
   frequency         TEXT,                       -- unique | quotidien | hebdomadaire | mensuel
+  categories        TEXT,                       -- ',instagram,tirage_au_sort,' (NULL = non renseigné, ',' = vide choisi par l'utilisateur)
   rating            REAL,                       -- note du site (0-6)
   requires_purchase INTEGER NOT NULL DEFAULT 0, -- 0/1
   ends_at           TEXT,                       -- ISO 8601 date (YYYY-MM-DD)

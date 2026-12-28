@@ -45,11 +45,14 @@ def list_contests(
     limit: int = Query(50, ge=1, le=500),
     offset: int = Query(0, ge=0),
     sort: str = "added_at",
+    category: str | None = None,
+    has_answer: bool = False,
     conn: sqlite3.Connection = Depends(get_db),
 ) -> list[dict[str, Any]]:
     """Liste de concours (tableau JSON). Total disponible dans l'en-tête X-Total-Count."""
     try:
-        items, total = services.list_contests(conn, status=status, q=q, limit=limit, offset=offset, sort=sort)
+        items, total = services.list_contests(conn, status=status, q=q, limit=limit, offset=offset, sort=sort,
+                                              category=category, has_answer=has_answer)
     except services.ValidationError as exc:
         raise _bad_request(exc) from exc
     response.headers["X-Total-Count"] = str(total)
@@ -77,7 +80,7 @@ def read_contest(contest_id: int, conn: sqlite3.Connection = Depends(get_db)) ->
 def patch_contest(
     contest_id: int, changes: dict[str, Any] = Body(...), conn: sqlite3.Connection = Depends(get_db)
 ) -> dict[str, Any]:
-    """Champs modifiables : status, notes, answer, participate_url, next_play_at."""
+    """Champs modifiables : status, notes, answer, participate_url, next_play_at, categories (liste)."""
     try:
         contest = services.update_contest(conn, contest_id, changes)
     except services.ValidationError as exc:

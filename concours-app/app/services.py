@@ -24,7 +24,30 @@ SORTS = {
     "added_at": "added_at DESC",
 }
 # Champs modifiables via PATCH
-PATCHABLE = ("status", "notes", "answer", "participate_url", "next_play_at")
+PATCHABLE = ("status", "notes", "answer", "participate_url", "next_play_at", "categories")
+
+# Catégories (plusieurs possibles par concours). Les identifiants sont aussi produits par le collecteur.
+CATEGORIES = {
+    "tirage_au_sort": "Tirage au sort", "instant_gagnant": "Instant gagnant",
+    "instagram": "Instagram", "facebook": "Facebook", "x_twitter": "X / Twitter",
+    "tiktok": "TikTok", "youtube": "YouTube", "test_produit": "Test de produit",
+    "creatif": "Créatif", "score": "Meilleur score", "calendrier_avent": "Calendrier de l'Avent",
+    "mail": "Par e-mail",
+}
+
+
+def parse_categories(value: Any) -> list[str]:
+    """',a,b,' | 'a,b' | ['a','b'] | None -> ['a','b'] (ordre du catalogue, inconnus ignorés)."""
+    if value is None:
+        return []
+    items = value if isinstance(value, (list, tuple, set)) else str(value).split(",")
+    wanted = {str(i).strip() for i in items if str(i).strip()}
+    return [k for k in CATEGORIES if k in wanted]
+
+
+def format_categories(slugs: list[str]) -> str:
+    """Forme stockée : ',a,b,' ; une sélection vide s'écrit ',' (choix explicite, jamais ré-rempli par le collecteur)."""
+    return "," + "".join(f"{k}," for k in slugs) if slugs else ","
 
 
 class ValidationError(ValueError):
@@ -93,6 +116,7 @@ def normalize_url(value: str | None) -> tuple[str, str] | None:
 def row_to_contest(row: sqlite3.Row) -> dict[str, Any]:
     d = dict(row)
     d["requires_purchase"] = bool(d.get("requires_purchase"))
+    d["categories"] = parse_categories(d.get("categories"))
     return d
 
 
@@ -104,6 +128,7 @@ def get_contest(conn: sqlite3.Connection, contest_id: int) -> dict[str, Any] | N
 def list_contests(
     conn: sqlite3.Connection, *, status: str | None = None, q: str | None = None,
     limit: int = 50, offset: int = 0, sort: str = "added_at",
+    category: str | None = None, has_answer: bool = False,
 ) -> tuple[list[dict[str, Any]], int]:
     """Liste filtrée/triée. `status` accepte plusieurs valeurs séparées par des virgules."""
     where, params = [], []
@@ -118,6 +143,13 @@ def list_contests(
         like = f"%{q.strip()}%"
         where.append("(title LIKE ? OR organizer LIKE ? OR prize LIKE ?)")
         params += [like, like, like]
+    if category:
+        if category not in CATEGORIES:
+            raise ValidationError(f"Catégorie inconnue : {category}")
+        where.append("categories LIKE ?")
+        params.append(f"%,{category},%")
+    if has_answer:
+        where.append("answer IS NOT NULL AND TRIM(answer) <> ''")
     if sort not in SORTS:
         raise ValidationError(f"Tri inconnu : {sort}")
     clause = (" WHERE " + " AND ".join(where)) if where else ""
@@ -195,6 +227,13 @@ def _validate_patch(changes: dict[str, Any]) -> dict[str, Any]:
     for key, val in changes.items():
         if key not in PATCHABLE:
             raise ValidationError(f"Champ non modifiable : {key}")
+        if key == "categories":
+            items = val if isinstance(val, (list, tuple, set)) else str(val or "").split(",")
+            bad = [str(i).strip() for i in items if str(i).strip() and str(i).strip() not in CATEGORIES]
+            if bad:
+                raise ValidationError(f"Catégorie inconnue : {', '.join(bad)}")
+            clean[key] = format_categories(parse_categories(items))
+            continue
         if isinstance(val, str):
             val = val.strip() or None
         if key == "status":

@@ -37,6 +37,21 @@ PICTO_MECHANICS = [
     ("tas", "tirage_au_sort"),
     ("tirage", "tirage_au_sort"),
 ]
+# Catégories (plusieurs possibles) lues dans les libellés des pictos du site ; l'ordre est celui de l'interface.
+CATEGORY_PATTERNS = [
+    ("tirage_au_sort", re.compile(r"tirage au sort")),
+    ("instant_gagnant", re.compile(r"instant gagnant")),
+    ("instagram", re.compile(r"instagram")),
+    ("facebook", re.compile(r"facebook")),
+    ("x_twitter", re.compile(r"twitter|concours sur x\b")),
+    ("tiktok", re.compile(r"tiktok")),
+    ("youtube", re.compile(r"youtube")),
+    ("test_produit", re.compile(r"test de produit|tests? produit")),
+    ("creatif", re.compile(r"cr[ée]atif")),
+    ("score", re.compile(r"meilleurs? scores?|concours [àa] score")),
+    ("calendrier_avent", re.compile(r"calendrier de l.avent")),
+    ("mail", re.compile(r"par (?:e-?)?mail")),
+]
 # Fréquence déduite des pictos / textes.
 FREQUENCY_PATTERNS = [
     (re.compile(r"quotidien|tous les jours|chaque jour|par jour|1 fois/jour|daily", re.I), "quotidien"),
@@ -76,6 +91,13 @@ def detect_purchase(text: str) -> bool:
     """Heuristique prudente : True si une obligation d'achat semble exigée."""
     stripped = NO_PURCHASE_RE.sub(" ", text or "")
     return bool(PURCHASE_RE.search(stripped))
+
+
+def detect_categories(hints: str) -> str | None:
+    """Catégories détectées dans les libellés de pictos, au format stocké ',a,b,' (None si aucune)."""
+    low = (hints or "").casefold()
+    found = [slug for slug, pattern in CATEGORY_PATTERNS if pattern.search(low)]
+    return "," + "".join(f"{k}," for k in found) if found else None
 
 
 def detect_frequency(*texts: str) -> str | None:
@@ -263,6 +285,7 @@ def _parse_block(cid: str, block: Tag, base_url: str, page_date: date) -> dict:
         "principle": principle,
         "mechanic": mechanic,
         "frequency": frequency,
+        "categories": detect_categories(hints),
         "rating": rating,
         "requires_purchase": 1 if requires_purchase else 0,
         "ends_at": ends_at,

@@ -22,7 +22,7 @@ router = APIRouter(dependencies=[Depends(security.require_ui_login)], include_in
 public = APIRouter(include_in_schema=False)
 
 PAGE_SIZE = 50
-ROW_ACTIONS = {"played", "todo", "ignored", "won", "lost", "new", "waiting", "notes"}
+ROW_ACTIONS = {"played", "todo", "ignored", "won", "lost", "new", "waiting", "notes", "categories"}
 
 
 def render(request: Request, name: str, status_code: int = 200, **ctx: Any) -> HTMLResponse:
@@ -74,22 +74,27 @@ def dashboard(request: Request, conn: sqlite3.Connection = Depends(get_db)):
 @router.get("/contests")
 def contests(
     request: Request, status: str = "", q: str = "", sort: str = "added_at",
+    category: str = "", answer: int = 0,
     page: int = Query(1, ge=1), conn: sqlite3.Connection = Depends(get_db),
 ):
     if sort not in services.SORTS:
         sort = "added_at"
     if status and status not in services.STATUSES:
         status = ""
+    if category and category not in services.CATEGORIES:
+        category = ""
     items, total = services.list_contests(
-        conn, status=status or None, q=q, limit=PAGE_SIZE, offset=(page - 1) * PAGE_SIZE, sort=sort)
+        conn, status=status or None, q=q, limit=PAGE_SIZE, offset=(page - 1) * PAGE_SIZE, sort=sort,
+        category=category or None, has_answer=bool(answer))
     pages = max(1, -(-total // PAGE_SIZE))
     return render(request, "contests.html", page="contests", items=items, total=total, status=status,
-                  q=q, sort=sort, pg=page, pages=pages)
+                  q=q, sort=sort, category=category, answer=int(bool(answer)), pg=page, pages=pages)
 
 
 @router.post("/ui/contests/{contest_id}/action")
 def contest_action(
     request: Request, contest_id: int, action: str = Form(...), notes: str = Form(""),
+    categories: list[str] = Form(default=[]),
     conn: sqlite3.Connection = Depends(get_db),
 ):
     """Action rapide sur un concours. Appel fetch -> renvoie la carte HTML ; sinon redirection."""
@@ -99,6 +104,11 @@ def contest_action(
         contest = services.mark_played(conn, contest_id)
     elif action == "notes":
         contest = services.update_contest(conn, contest_id, {"notes": notes})
+    elif action == "categories":
+        try:
+            contest = services.update_contest(conn, contest_id, {"categories": categories})
+        except services.ValidationError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     else:
         contest = services.update_contest(conn, contest_id, {"status": action})
     if contest is None:

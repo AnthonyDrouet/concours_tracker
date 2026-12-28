@@ -9,6 +9,11 @@
     <option value="">Tous les statuts</option>
     {% for s in STATUSES %}<option value="{{ s }}" {{ 'selected' if s == status }}>{{ STATUS_LABELS[s] }}</option>{% endfor %}
   </select>
+  <select name="category" aria-label="Catégorie">
+    <option value="">Toutes les catégories</option>
+    {% for key, label in CATEGORIES.items() %}<option value="{{ key }}" {{ 'selected' if key == category }}>{{ label }}</option>{% endfor %}
+  </select>
+  <label class="inline"><input type="checkbox" name="answer" value="1" {{ 'checked' if answer }}> Avec réponse</label>
   <select name="sort" aria-label="Tri">
     <option value="added_at" {{ 'selected' if sort == 'added_at' }}>Plus récents</option>
     <option value="ends_at" {{ 'selected' if sort == 'ends_at' }}>Date de fin</option>
@@ -21,9 +26,9 @@
 </div>
 {% if pages > 1 %}
 <div class="pager">
-  {% if pg > 1 %}<a class="btn" href="?status={{ status }}&q={{ q | urlencode }}&sort={{ sort }}&page={{ pg - 1 }}">← Précédent</a>{% endif %}
+  {% if pg > 1 %}<a class="btn" href="?status={{ status }}&q={{ q | urlencode }}&sort={{ sort }}&category={{ category }}&answer={{ answer }}&page={{ pg - 1 }}">← Précédent</a>{% endif %}
   <span>Page {{ pg }} / {{ pages }}</span>
-  {% if pg < pages %}<a class="btn" href="?status={{ status }}&q={{ q | urlencode }}&sort={{ sort }}&page={{ pg + 1 }}">Suivant →</a>{% endif %}
+  {% if pg < pages %}<a class="btn" href="?status={{ status }}&q={{ q | urlencode }}&sort={{ sort }}&category={{ category }}&answer={{ answer }}&page={{ pg + 1 }}">Suivant →</a>{% endif %}
 </div>
 {% endif %}
 {% endblock %}

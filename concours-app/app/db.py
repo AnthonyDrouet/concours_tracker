@@ -37,9 +37,18 @@ def init_db(db_path: str | None = None) -> None:
     conn = get_conn(path)
     try:
         conn.executescript(sql)
+        migrate(conn)
         conn.commit()
     finally:
         conn.close()
+
+
+def migrate(conn: sqlite3.Connection) -> None:
+    """Ajoute les colonnes apparues après la première version (bases existantes)."""
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(contests)")}
+    if "categories" not in cols:
+        conn.execute("ALTER TABLE contests ADD COLUMN categories TEXT")
+        log.info("Migration : colonne contests.categories ajoutée")
 
 
 def get_db() -> Iterator[sqlite3.Connection]:
